@@ -1,17 +1,11 @@
 "use server";
 
+import { splitInstallments } from "@/lib/finance";
 import { dbError, done, fail, int, optional, text } from "@/lib/form";
 import { parseAmount } from "@/lib/format";
 import { addMonths, invoiceMonth, monthStart, toYm } from "@/lib/months";
 import { createClient } from "@/lib/supabase/server";
 import type { ActionState, PaymentMethod } from "@/lib/types";
-
-/** Divide o total em parcelas com centavos corretos (a diferença vai na 1ª). */
-function splitInstallments(total: number, n: number) {
-  const cents = Math.round(total * 100);
-  const base = Math.floor(cents / n);
-  return Array.from({ length: n }, (_, i) => (i === 0 ? cents - base * (n - 1) : base) / 100);
-}
 
 /** Compras avulsas, compras no cartão (parceladas ou não) e receitas extras. */
 export async function createTransaction(_: ActionState, fd: FormData): Promise<ActionState> {

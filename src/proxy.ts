@@ -1,7 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/login", "/cadastro", "/auth"];
+// /api/voz tem autenticação própria (chave pessoal do assistente de voz).
+const PUBLIC_PATHS = ["/login", "/cadastro", "/auth", "/api/voz", "/manifest.webmanifest", "/app-icon"];
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });

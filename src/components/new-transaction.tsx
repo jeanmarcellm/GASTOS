@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { createContext, useActionState, useCallback, useContext, useEffect, useState } from "react";
 import { createTransaction } from "@/app/actions/transactions";
 import { money, parseAmount } from "@/lib/format";
@@ -143,6 +144,15 @@ function TransactionModal({
         <input type="hidden" name="kind" value={kind} />
         <input type="hidden" name="category_id" value={categoryId} />
         <input type="hidden" name="payment_method" value={isGasto ? method : "transfer"} />
+
+        <Link
+          href="/voz?ouvir=1"
+          onClick={onClose}
+          className="-mt-1 flex items-center gap-1.5 self-start text-[13px] font-bold text-muted hover:text-ink"
+        >
+          <Icon name="microphone" size={16} />
+          Falar em vez de digitar
+        </Link>
 
         <div className="grid grid-cols-2 gap-1 rounded-full bg-soft p-1" role="group" aria-label="Tipo de lançamento">
           {(["expense", "income"] as const).map((k) => (

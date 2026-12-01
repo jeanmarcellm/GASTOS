@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { createCategory, deleteCategory, updateCategory, updateProfile } from "@/app/actions/settings";
 import { ActionForm } from "@/components/action-form";
 import { CategoryRow } from "@/components/category-row";
@@ -8,17 +9,27 @@ import { Icon } from "@/components/icon";
 import { PageHeader } from "@/components/page-header";
 import { PASTELS, PASTEL_LABELS, catColor, catIcon, pastelKey } from "@/components/palette";
 import { Swatches } from "@/components/swatches";
+import { VoiceSettings, type VoiceToken } from "@/components/voice-settings";
 import { Empty, Field, Tile, TileGrid, btnTile, inputCls } from "@/components/ui";
 import { loadFinance } from "@/lib/data";
 import { currentMonth } from "@/lib/months";
-import { getCurrentUser } from "@/lib/supabase/server";
+import { createClient, getCurrentUser } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Configurações" };
 
 const pastelOptions = PASTELS.map((p) => ({ value: p, label: PASTEL_LABELS[p], color: `var(--${p})` }));
 
 export default async function SettingsPage() {
-  const [data, user] = await Promise.all([loadFinance(currentMonth(), 0), getCurrentUser()]);
+  const supabase = await createClient();
+  const [data, user, tokensRes, h] = await Promise.all([
+    loadFinance(currentMonth(), 0),
+    getCurrentUser(),
+    supabase.from("api_tokens").select("id, name, prefix, created_at, last_used_at").order("created_at"),
+    headers(),
+  ]);
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
+  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
+  const endpoint = `${proto}://${host}/api/voz`;
   const expense = data.categories.filter((c) => c.kind === "expense");
   const income = data.categories.filter((c) => c.kind === "income");
   const name = data.profile.full_name || user?.email || "";
@@ -164,6 +175,8 @@ export default async function SettingsPage() {
             <Empty>Nenhuma categoria de receita.</Empty>
           )}
         </Tile>
+
+        <VoiceSettings endpoint={endpoint} tokens={(tokensRes.data ?? []) as VoiceToken[]} ready={!tokensRes.error} />
       </TileGrid>
     </>
   );

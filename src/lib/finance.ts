@@ -6,6 +6,13 @@ export const UNCATEGORIZED = { id: "none", name: "Sem categoria", color: "#cbd5e
 
 const sum = (values: number[]) => Math.round(values.reduce((a, b) => a + b, 0) * 100) / 100;
 
+/** Divide o total em parcelas com centavos corretos (a diferença vai na 1ª). */
+export function splitInstallments(total: number, n: number) {
+  const cents = Math.round(total * 100);
+  const base = Math.floor(cents / n);
+  return Array.from({ length: n }, (_, i) => (i === 0 ? cents - base * (n - 1) : base) / 100);
+}
+
 export function isFixedActiveIn(fe: FixedExpense, ym: string) {
   return toYm(fe.start_month) <= ym && (!fe.end_month || toYm(fe.end_month) >= ym);
 }

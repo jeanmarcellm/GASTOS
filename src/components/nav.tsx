@@ -152,6 +152,14 @@ export function MobileNav({ user }: { user: User }) {
 
       {more && (
         <Dialog title="Mais" onClose={() => setMore(false)}>
+          <Link
+            href="/voz?ouvir=1"
+            onClick={() => setMore(false)}
+            className="flex items-center gap-3 rounded-sub bg-lime px-4 py-3.5 text-sm font-semibold text-tile-ink"
+          >
+            <Icon name="microphone" size={20} />
+            Registrar por voz
+          </Link>
           <div className="grid grid-cols-2 gap-2.5">
             {rest.map((i) => (
               <Link
