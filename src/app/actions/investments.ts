@@ -52,6 +52,9 @@ export async function addMovement(investmentId: string, _: ActionState, fd: Form
     .eq("id", investmentId)
     .single();
   if (error || !inv) return fail("Investimento não encontrado.");
+  if (kind === "withdrawal" && amount > Number(inv.current_value)) {
+    return fail("O resgate é maior que o saldo atual da aplicação. Atualize o saldo antes, se ele mudou.");
+  }
 
   const move = await supabase.from("investment_movements").insert({
     investment_id: investmentId,

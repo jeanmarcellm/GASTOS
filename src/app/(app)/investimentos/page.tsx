@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import {
-  addMovement,
   createInvestment,
   deleteInvestment,
   deleteMovement,
@@ -13,6 +12,7 @@ import { ActionButton } from "@/components/confirm-button";
 import { DialogButton } from "@/components/dialog";
 import { Icon } from "@/components/icon";
 import { PageHeader } from "@/components/page-header";
+import { MovementForm } from "@/components/movement-form";
 import { INVESTMENT_ICONS, INVESTMENT_SHORT } from "@/components/palette";
 import { Empty, Field, IconBox, Sq, StatTile, Tile, TileGrid, TileHead, inputCls } from "@/components/ui";
 import { loadFinance } from "@/lib/data";
@@ -30,42 +30,23 @@ function InvestmentMenu({ i }: { i: Investment }) {
   return (
     <DialogButton
       title={i.name}
-      label={`Opções de ${i.name}`}
+      label={`Saldo, reserva e exclusão de ${i.name}`}
       className="icon-btn"
       trigger={<Icon name="dots-three" size={20} weight="bold" />}
       maxWidth={460}
     >
-      <ActionForm action={addMovement.bind(null, i.id)} submitLabel="Registrar movimentação">
-        <div className="grid grid-cols-2 gap-2.5">
-          <Field label="Tipo">
-            <select name="kind" className={inputCls}>
-              <option value="deposit">Aporte</option>
-              <option value="withdrawal">Resgate</option>
-            </select>
-          </Field>
-          <Field label="Valor">
-            <input name="amount" required inputMode="decimal" placeholder="0,00" className={`${inputCls} tnum`} />
-          </Field>
-        </div>
-        <Field label="Data">
-          <input name="date" type="date" defaultValue={todayISO()} className={inputCls} />
+      <ActionForm action={updateInvestmentValue.bind(null, i.id)} submitLabel="Atualizar saldo" submitClassName="btn btn-soft w-full">
+        <Field label="Saldo atual">
+          <input
+            name="current_value"
+            required
+            inputMode="decimal"
+            defaultValue={i.current_value.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+            className={`${inputCls} tnum`}
+          />
         </Field>
+        <p className="text-xs text-muted">Use quando o saldo mudar por rendimento. Aportes e resgates têm botões próprios.</p>
       </ActionForm>
-
-      <div className="border-t border-line pt-4">
-        <ActionForm action={updateInvestmentValue.bind(null, i.id)} submitLabel="Atualizar saldo" submitClassName="btn btn-soft w-full">
-          <Field label="Saldo atual">
-            <input
-              name="current_value"
-              required
-              inputMode="decimal"
-              defaultValue={i.current_value.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
-              className={`${inputCls} tnum`}
-            />
-          </Field>
-        </ActionForm>
-      </div>
-
       <div className={`grid gap-2.5 border-t border-line pt-4 ${i.type !== "reserva" ? "grid-cols-2" : ""}`}>
         {i.type !== "reserva" && (
           <ActionButton action={setEmergency.bind(null, i.id, !i.is_emergency)} className="btn btn-soft w-full" formClassName="flex">
@@ -255,7 +236,37 @@ export default async function InvestmentsPage() {
                       {signed(summary.gain)}
                     </span>
                   </div>
-                  <InvestmentMenu i={i} />
+                  <div className="flex flex-none items-center gap-1">
+                    <DialogButton
+                      title={`Aportar em ${i.name}`}
+                      label="Aportar"
+                      maxWidth={420}
+                      className="flex h-8 min-w-8 items-center justify-center gap-1 rounded-[10px] bg-lime px-2 text-[13px] font-bold text-tile-ink hover:opacity-85 md:px-2.5"
+                      trigger={
+                        <>
+                          <Icon name="plus" size={15} weight="bold" />
+                          <span className="hidden md:inline">Aportar</span>
+                        </>
+                      }
+                    >
+                      <MovementForm investmentId={i.id} kind="deposit" balance={i.current_value} />
+                    </DialogButton>
+                    <DialogButton
+                      title={`Resgatar de ${i.name}`}
+                      label="Resgatar"
+                      maxWidth={420}
+                      className="flex h-8 min-w-8 items-center justify-center gap-1 rounded-[10px] bg-coral px-2 text-[13px] font-bold text-tile-ink hover:opacity-85 md:px-2.5"
+                      trigger={
+                        <>
+                          <Icon name="minus" size={15} weight="bold" />
+                          <span className="hidden md:inline">Resgatar</span>
+                        </>
+                      }
+                    >
+                      <MovementForm investmentId={i.id} kind="withdrawal" balance={i.current_value} />
+                    </DialogButton>
+                    <InvestmentMenu i={i} />
+                  </div>
                 </div>
               );
             })
