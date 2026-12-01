@@ -1,25 +1,23 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { InsightList } from "@/components/insight-list";
-import { MonthNav } from "@/components/month-nav";
-import { CmykNum, Empty, PageHeader, Progress, Sq } from "@/components/ui";
+import { PageHeader } from "@/components/page-header";
+import { catColor } from "@/components/palette";
+import { Empty, Progress, Sq, Tile, TileGrid, TileHead } from "@/components/ui";
 import { loadFinance } from "@/lib/data";
 import { monthSummary } from "@/lib/finance";
-import { money, percent } from "@/lib/format";
+import { amount, percent, plainInt } from "@/lib/format";
 import { generateInsights, healthScore } from "@/lib/insights";
-import { monthLabel, parseMonth } from "@/lib/months";
+import { monthName, parseMonth } from "@/lib/months";
 
 export const metadata: Metadata = { title: "Insights" };
 
 /** Valor futuro de aportes mensais constantes. */
-const futureValue = (monthly: number, rate: number, months: number) =>
-  monthly * ((Math.pow(1 + rate, months) - 1) / rate);
+const futureValue = (monthly: number, rate: number, months: number) => monthly * ((Math.pow(1 + rate, months) - 1) / rate);
 
 const MONTHLY_RATE = 0.008; // ~10% ao ano, conservador para renda fixa
 
-const OK = "var(--color-accent)";
-const WARN = "var(--color-accent-2-400)";
-const BAD = "var(--color-accent-2-700)";
+const TRACK = "rgba(23,23,26,.15)";
 
 export default async function InsightsPage({ searchParams }: PageProps<"/insights">) {
   const ym = parseMonth((await searchParams).mes);
@@ -27,159 +25,154 @@ export default async function InsightsPage({ searchParams }: PageProps<"/insight
   const s = monthSummary(data, ym);
   const insights = generateInsights(data, ym);
   const health = healthScore(data, ym);
+  const catById = new Map(data.categories.map((c) => [c.id, c]));
+  const color = (id: string, fallback: string, name: string) => catColor(catById.get(id)?.color ?? fallback, name);
 
   const saved = Math.max(0, s.balance);
   const rule = [
-    { label: "Necessidades", hint: "moradia, mercado, contas, saúde, transporte", value: s.essential, target: 0.5, bar: "var(--color-neutral-800)" },
-    { label: "Estilo de vida", hint: "restaurantes, lazer, compras, assinaturas", value: s.lifestyle, target: 0.3, bar: "var(--color-neutral-800)" },
-    { label: "Poupança e investimentos", hint: "o que sobrou no mês", value: saved, target: 0.2, bar: OK },
+    { label: "Necessidades", value: s.essential, target: 0.5, bg: "bg-coral" },
+    { label: "Estilo de vida", value: s.lifestyle, target: 0.3, bg: "bg-sun" },
+    { label: "Poupança", value: saved, target: 0.2, bg: "bg-lime" },
   ];
 
   const budgets = s.byCategory.filter((c) => c.budget);
-  const cuttable = s.byCategory.filter((c) => c.nature === "lifestyle" && c.total > 0).slice(0, 4);
+  const cuttable = s.byCategory.filter((c) => c.nature === "lifestyle" && c.total > 0).slice(0, 3);
 
   return (
     <>
       <PageHeader
         title="Insights"
-        subtitle={`Análise de ${monthLabel(ym)} e sugestões para melhorar sua vida financeira`}
-        dateline={`Insights · ${insights.length} ${insights.length === 1 ? "análise" : "análises"}`}
-        monthNav={<MonthNav ym={ym} basePath="/insights" />}
+        subtitle={`Análise de ${monthName(ym)} e sugestões para melhorar sua vida financeira`}
+        month={{ ym, basePath: "/insights" }}
       />
 
-      <section className="mb-[88px] flex flex-wrap gap-x-[72px] gap-y-16">
-        <div className="min-w-0 flex-[1_1_300px]">
-          <span className="kicker mb-[22px] block">Saúde financeira</span>
-          <div className="flex items-end gap-4">
-            <CmykNum value={String(health.score)} className="text-[clamp(96px,13cqi,150px)] tracking-[-0.04em]" />
-            <span className="pb-1.5 text-[17px] text-neutral-700">
-              de 100 · <em className="text-text">{health.label}</em>
-            </span>
+      <TileGrid>
+        <Tile tone="lilac" className="flex flex-col gap-[18px] p-6">
+          <span className="text-sm font-semibold">Saúde financeira</span>
+          <div className="flex items-baseline gap-2">
+            <span className="num text-[88px] leading-[0.9] tracking-[-0.04em]">{health.score}</span>
+            <span className="text-[15px] font-semibold">/100 · {health.label}</span>
           </div>
-          <div className="mt-9 flex flex-col gap-4">
+          <div className="flex flex-col gap-3 text-[13px]">
             {health.parts.map((p) => (
-              <div key={p.label}>
-                <div className="mb-1.5 flex justify-between gap-3 text-[15px]">
+              <div key={p.label} className="flex flex-col gap-[5px]">
+                <div className="flex justify-between gap-2 font-semibold">
                   <span>{p.label}</span>
-                  <span className="tnum text-neutral-700">
+                  <span className="tnum">
                     {Math.round(p.value * p.weight)}/{p.weight}
                   </span>
                 </div>
-                <Progress value={p.value} color={p.value >= 0.75 ? OK : p.value >= 0.4 ? WARN : BAD} />
+                <Progress value={p.value} height={6} track={TRACK} color={p.value < 0.4 ? "var(--neg)" : "var(--tile-ink)"} />
               </div>
             ))}
           </div>
-        </div>
+        </Tile>
 
-        <div className="min-w-0 flex-[2_1_420px]">
-          <h2 className="h2 mb-3">Regra 50/30/20</h2>
+        <Tile span={3} className="flex flex-col gap-5 p-6">
+          <div className="flex flex-col gap-1.5">
+            <h2 className="tile-title">Regra 50/30/20</h2>
+            <p className="text-sm text-muted">50% da renda para necessidades, 30% para desejos e 20% para o futuro.</p>
+          </div>
           {s.income > 0 ? (
-            <>
-              <p className="mb-7 max-w-[62ch] text-[15px] leading-[1.6] text-neutral-800">
-                Uma referência simples: 50% da renda para necessidades, 30% para desejos e 20% para o futuro. Gastos sem categoria não entram nesta conta.
-              </p>
-              <div className="flex flex-col gap-[30px]">
-                {rule.map((r) => {
-                  const share = r.value / s.income;
-                  const ok = r.target === 0.2 ? share >= r.target : share <= r.target;
-                  return (
-                    <div key={r.label}>
-                      <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                        <div>
-                          <span className="text-lg font-semibold">{r.label}</span>
-                          <span className="block text-[13px] text-neutral-700">{r.hint}</span>
-                        </div>
-                        <span className="tnum text-[15px]">
-                          <span className={`text-[22px] font-semibold ${ok ? "text-accent-700" : "text-accent-2-700"}`}>{percent(share)}</span>
-                          <span className="text-neutral-700">
-                            {" "}
-                            / meta {percent(r.target)} · {money(r.value)}
-                          </span>
-                        </span>
-                      </div>
-                      <div className="relative">
-                        <Progress value={share} color={r.bar} height={6} />
-                        <span className="absolute -top-[5px] h-4 w-0.5 bg-text" style={{ left: `${r.target * 100}%` }} />
-                      </div>
+            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3">
+              {rule.map((r) => {
+                const share = r.value / s.income;
+                const ok = r.target === 0.2 ? share >= r.target : share <= r.target;
+                return (
+                  <div key={r.label} className={`flex flex-col gap-2.5 rounded-[20px] p-[18px] text-tile-ink ${r.bg}`}>
+                    <span className="text-[13px] font-semibold">{r.label}</span>
+                    <span className="num text-4xl">{percent(share)}</span>
+                    <div className="relative">
+                      <Progress value={share} track={TRACK} color="var(--tile-ink)" />
+                      <span
+                        className="absolute -top-1 h-4 w-0.5"
+                        style={{ left: `${r.target * 100}%`, background: ok ? "var(--tile-ink)" : "var(--neg)" }}
+                      />
                     </div>
-                  );
-                })}
-              </div>
-            </>
+                    <span className="text-xs font-medium">
+                      meta {percent(r.target)} · {amount(r.value)}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
           ) : (
             <Empty>
-              Informe sua renda mensal em <Link href="/configuracoes">Configurações</Link> para ver esta análise.
+              Informe sua renda mensal em{" "}
+              <Link href="/configuracoes" className="link text-ink">
+                Configurações
+              </Link>{" "}
+              para ver esta análise.
             </Empty>
           )}
-        </div>
-      </section>
+          {s.income > 0 && (
+            <p className="text-xs text-muted">Gastos sem categoria não entram nesta conta.</p>
+          )}
+        </Tile>
 
-      <section className="flex flex-wrap gap-x-[72px] gap-y-16">
-        <div className="min-w-0 flex-[2_1_440px]">
-          <h2 className="h2 mb-6">Análises e alertas</h2>
-          <InsightList insights={insights} showLevel />
-        </div>
+        <Tile span={2} className="flex flex-col gap-2.5 self-start p-6">
+          <h2 className="tile-title mb-1.5">Análises e alertas</h2>
+          <InsightList insights={insights} />
+        </Tile>
 
-        <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-16">
-          <div>
-            <div className="mb-5 flex items-baseline justify-between gap-4">
-              <h2 className="h2-sm">Orçamentos por categoria</h2>
-              <Link href="/configuracoes" className="text-sm whitespace-nowrap">
-                Definir limites
-              </Link>
-            </div>
+        <div className="flex min-w-0 flex-col gap-3.5 sm:col-span-2">
+          <Tile className="flex flex-col gap-3.5 p-6">
+            <TileHead
+              title="Orçamentos por categoria"
+              aside={
+                <Link href="/configuracoes" className="link text-[13px]">
+                  Definir limites
+                </Link>
+              }
+            />
             {budgets.length ? (
-              <div className="flex flex-col gap-[18px]">
-                {budgets.map((c) => {
-                  const ratio = c.total / c.budget!;
-                  return (
-                    <div key={c.id}>
-                      <div className="mb-1.5 flex justify-between gap-3 text-[15px]">
-                        <span className="flex items-center gap-2">
-                          <Sq color={c.color} />
-                          {c.name}
-                        </span>
-                        <span className={`tnum text-[13px] ${ratio > 1 ? "text-accent-2-700" : "text-neutral-700"}`}>
-                          {money(c.total)} / {money(c.budget!)}
-                        </span>
-                      </div>
-                      <Progress value={ratio} />
+              budgets.map((c) => {
+                const ratio = c.total / c.budget!;
+                return (
+                  <div key={c.id} className="flex flex-col gap-1.5">
+                    <div className="flex justify-between gap-3">
+                      <span className="flex min-w-0 items-center gap-2 font-semibold">
+                        <Sq color={color(c.id, c.color, c.name)} />
+                        <span className="truncate">{c.name}</span>
+                      </span>
+                      <span className={`tnum text-[13px] whitespace-nowrap ${ratio > 1 ? "font-semibold text-neg" : "text-muted"}`}>
+                        {amount(c.total)} / {amount(c.budget!)}
+                      </span>
                     </div>
-                  );
-                })}
-              </div>
+                    <Progress value={ratio} />
+                  </div>
+                );
+              })
             ) : (
               <Empty>Defina limites mensais por categoria para acompanhar aqui.</Empty>
             )}
-          </div>
+          </Tile>
 
-          <div>
-            <h2 className="h2-sm mb-5">Quanto você ganharia cortando 20%</h2>
+          <Tile tone="mint" className="flex flex-col gap-3.5 p-6">
+            <h2 className="tile-title">Quanto você ganharia cortando 20%</h2>
             {cuttable.length ? (
-              <div className="flex flex-col gap-5">
-                {cuttable.map((c) => {
-                  const monthly = c.total * 0.2;
-                  return (
-                    <div key={c.id}>
-                      <span className="flex items-center gap-2 text-[17px] font-semibold">
-                        <Sq color={c.color} />
-                        {c.name}
-                      </span>
-                      <p className="mt-1 text-[15px] leading-[1.55] text-neutral-800">
-                        Economia de <strong>{money(monthly)}</strong>/mês. Investindo, vira{" "}
-                        <strong className="text-accent-700">{money(futureValue(monthly, MONTHLY_RATE, 60))}</strong> em 5 anos.
-                      </p>
-                    </div>
-                  );
-                })}
-                <p className="text-[13px] text-neutral-700 italic">Simulação com rendimento de 0,8% ao mês.</p>
-              </div>
+              <>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                  {cuttable.map((c) => {
+                    const monthly = c.total * 0.2;
+                    return (
+                      <div key={c.id} className="flex min-w-0 flex-col gap-1 rounded-sub bg-white/55 p-3.5">
+                        <span className="truncate text-[13px] font-semibold">{c.name}</span>
+                        <span className="tnum text-xs">{amount(monthly)}/mês</span>
+                        <span className="num mt-1.5 text-xl">{plainInt(futureValue(monthly, MONTHLY_RATE, 60))}</span>
+                        <span className="text-[11px]">em 5 anos</span>
+                      </div>
+                    );
+                  })}
+                </div>
+                <span className="text-xs">Simulação com rendimento de 0,8% ao mês.</span>
+              </>
             ) : (
-              <Empty>Sem gastos de estilo de vida neste mês.</Empty>
+              <p className="text-sm">Sem gastos de estilo de vida neste mês.</p>
             )}
-          </div>
+          </Tile>
         </div>
-      </section>
+      </TileGrid>
     </>
   );
 }

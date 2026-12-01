@@ -1,23 +1,33 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Legend, PairBars, StackedBars } from "@/components/bars";
+import { PairBars, STACK_COLORS, StackedBars } from "@/components/bars";
 import { Icon } from "@/components/icon";
-import { MonthNav } from "@/components/month-nav";
-import { TransactionTable } from "@/components/transaction-table";
-import { Field, PageHeader, Sq, Stat, StatGrid, btnPrimary, inputCls } from "@/components/ui";
+import { PageHeader } from "@/components/page-header";
+import { catColor } from "@/components/palette";
+import { CompactRows } from "@/components/transaction-list";
+import { Empty, Legend, StatTile, Tile, TileGrid, TileHead } from "@/components/ui";
 import { loadFinance } from "@/lib/data";
 import { monthSeries } from "@/lib/finance";
-import { PAYMENT_METHODS, money, percent } from "@/lib/format";
+import { PAYMENT_METHODS, amount, money, percent } from "@/lib/format";
 import { addMonths, monthLabel, monthStart, parseMonth } from "@/lib/months";
+import type { PaymentMethod } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Histórico" };
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
 
+/** "2026-04" -> "Abr/26" */
+const shortCap = (ym: string) => {
+  const l = monthLabel(ym, "short");
+  return l.charAt(0).toUpperCase() + l.slice(1);
+};
+const mon = (ym: string) => monthLabel(ym, "short").slice(0, 3);
+
+
 export default async function HistoryPage({ searchParams }: PageProps<"/historico">) {
   const params = await searchParams;
   const ym = parseMonth(params.mes);
-  const q = first(params.q).trim().toLowerCase();
+  const q = first(params.q).trim();
   const cat = first(params.categoria);
   const method = first(params.forma);
 
@@ -30,206 +40,237 @@ export default async function HistoryPage({ searchParams }: PageProps<"/historic
   const worst = [...active].sort((a, b) => b.expenses - a.expenses)[0];
 
   // Evolução das categorias nos últimos 6 meses
+  const catById = new Map(data.categories.map((c) => [c.id, c]));
   const last6 = series.slice(-6);
   const catIds = [...new Set(last6.flatMap((m) => m.byCategory.map((c) => c.id)))];
   const catRows = catIds
     .map((id) => {
       const info = last6.flatMap((m) => m.byCategory).find((c) => c.id === id)!;
       const values = last6.map((m) => m.byCategory.find((c) => c.id === id)?.total ?? 0);
-      return { ...info, values, sum: values.reduce((a, b) => a + b, 0) };
+      return { ...info, bg: catColor(catById.get(id)?.color ?? info.color, info.name), values, sum: values.reduce((a, b) => a + b, 0) };
     })
     .sort((a, b) => b.sum - a.sum);
   const maxCell = Math.max(1, ...catRows.flatMap((r) => r.values));
 
   // Busca de lançamentos
+  const needle = q.toLowerCase();
   const end = monthStart(ym);
   const filtered = data.transactions
     .filter((t) => t.reference_month <= end)
-    .filter((t) => !q || t.description.toLowerCase().includes(q) || t.notes?.toLowerCase().includes(q))
+    .filter((t) => !needle || t.description.toLowerCase().includes(needle) || t.notes?.toLowerCase().includes(needle))
     .filter((t) => !cat || t.category_id === cat)
     .filter((t) => !method || t.payment_method === method)
     .slice(0, 200);
+  const searchLimit = q || cat || method ? 40 : 8;
   const filteredTotal = filtered.filter((t) => t.kind === "expense").reduce((a, t) => a + t.amount, 0);
-  const short = (m: string) => monthLabel(m, "short");
+
+  const filterHref = (patch: Record<string, string>) => {
+    const p = new URLSearchParams({ mes: ym, q, categoria: cat, forma: method, ...patch });
+    for (const [k, v] of [...p.entries()]) if (!v) p.delete(k);
+    return `/historico?${p.toString()}`;
+  };
+  const usedCategories = new Set(data.transactions.map((t) => t.category_id));
+  const filterCats = data.categories.filter((c) => usedCategories.has(c.id) || c.id === cat);
+  const usedMethods = new Set(data.transactions.map((t) => t.payment_method));
+  const filterMethods = (Object.keys(PAYMENT_METHODS) as PaymentMethod[]).filter((m) => usedMethods.has(m) || m === method);
 
   return (
     <>
       <PageHeader
         title="Histórico"
-        subtitle={`Últimos 12 meses até ${monthLabel(ym)}`}
-        dateline={`${short(addMonths(ym, -11))} a ${short(ym)}`}
-        monthNav={<MonthNav ym={ym} basePath="/historico" />}
+        subtitle={`Últimos 12 meses até ${monthLabel(ym).toLowerCase()}`}
+        month={{ ym, basePath: "/historico" }}
       />
 
-      <StatGrid>
-        <Stat label="Média de gastos/mês" value={money(avgExpenses)} hint={`${active.length} ${active.length === 1 ? "mês" : "meses"}`} />
-        <Stat label="Total poupado" value={money(totalSaved)} tone="positive" hint="Soma dos saldos positivos" />
-        <Stat label="Mês mais econômico" value={best ? short(best.ym) : "—"} hint={best ? money(best.expenses) : undefined} />
-        <Stat label="Mês mais caro" value={worst ? short(worst.ym) : "—"} hint={worst ? money(worst.expenses) : undefined} />
-      </StatGrid>
+      <TileGrid>
+        <StatTile label="Média de gastos/mês" value={amount(avgExpenses)} hint={`${active.length} ${active.length === 1 ? "mês" : "meses"}`} />
+        <StatTile tone="lime" label="Total poupado" value={amount(totalSaved)} hint="Soma dos saldos positivos" />
+        <StatTile tone="mint" label="Mês mais econômico" value={best ? shortCap(best.ym) : "—"} hint={best ? amount(best.expenses) : "Sem dados"} />
+        <StatTile tone="coral" label="Mês mais caro" value={worst ? shortCap(worst.ym) : "—"} hint={worst ? amount(worst.expenses) : "Sem dados"} />
 
-      <section className="mb-20 grid grid-cols-[repeat(auto-fit,minmax(min(100%,440px),1fr))] gap-x-[72px] gap-y-16">
-        <div className="min-w-0">
-          <div className="mb-[22px] flex flex-wrap items-baseline justify-between gap-x-5 gap-y-2">
-            <h2 className="h2">Receitas e despesas</h2>
-            <Legend
-              items={[
-                { label: "Receitas", color: "var(--color-accent)" },
-                { label: "Despesas", color: "var(--color-neutral-800)" },
-              ]}
-            />
-          </div>
+        <Tile span={4} className="flex flex-col gap-3.5 p-6">
+          <TileHead
+            title="Receitas e despesas, 12 meses"
+            aside={
+              <Legend
+                items={[
+                  { label: "Receitas", color: "var(--lime)" },
+                  { label: "Despesas", color: "var(--ink)" },
+                ]}
+              />
+            }
+          />
           <PairBars
-            height={220}
-            barWidth={14}
-            gap="clamp(3px,1cqi,12px)"
-            smallLabels
-            data={series.map((m) => ({ label: short(m.ym).slice(0, 3), income: m.income, expense: m.expenses, balance: m.balance }))}
+            height={200}
+            data={series.map((m) => ({ label: mon(m.ym), income: m.income, expense: m.expenses, balance: m.balance }))}
           />
-        </div>
-        <div className="min-w-0">
-          <div className="mb-[22px] flex flex-wrap items-baseline justify-between gap-x-5 gap-y-2">
-            <h2 className="h2">Composição das despesas</h2>
-            <Legend
-              items={[
-                { label: "Fixas", color: "var(--color-neutral-800)" },
-                { label: "Cartão", color: "var(--color-accent)" },
-                { label: "Outras", color: "var(--color-neutral-400)" },
-              ]}
-            />
+        </Tile>
+
+        <Tile span={2} className="flex flex-col self-start p-6">
+          <h2 className="tile-title mb-3.5">Mês a mês</h2>
+          <div className="grid grid-cols-[1fr_1fr_1fr_1fr_64px] gap-2 py-2 text-xs font-semibold text-muted">
+            <span>Mês</span>
+            <span className="text-right">Receitas</span>
+            <span className="text-right">Despesas</span>
+            <span className="text-right">Saldo</span>
+            <span className="text-right">Poup.</span>
           </div>
-          <StackedBars
-            height={220}
-            data={series.map((m) => ({ label: short(m.ym).slice(0, 3), fixed: m.fixedTotal, card: m.cardTotal, other: m.otherTotal }))}
-          />
-        </div>
-      </section>
+          {[...series].reverse().map((m) => (
+            <Link
+              key={m.ym}
+              href={`/dashboard?mes=${m.ym}`}
+              title={`Fixas ${money(m.fixedTotal)} · Cartão ${money(m.cardTotal)} · Outras ${money(m.otherTotal)}`}
+              className="tnum grid grid-cols-[1fr_1fr_1fr_1fr_64px] gap-2 border-t border-line py-2 text-[13px] transition-colors hover:bg-soft"
+            >
+              <span className="font-semibold">{shortCap(m.ym)}</span>
+              <span className="truncate text-right">{amount(m.income)}</span>
+              <span className="truncate text-right">{amount(m.expenses)}</span>
+              <span className={`truncate text-right font-bold ${m.balance < 0 ? "text-neg" : "text-pos"}`}>{amount(m.balance)}</span>
+              <span className="text-right text-muted">{m.income > 0 ? percent(m.savingsRate) : "—"}</span>
+            </Link>
+          ))}
+        </Tile>
 
-      <section className="mb-20">
-        <h2 className="h2 mb-3.5">Mês a mês</h2>
-        <div className="-mx-2.5 overflow-x-auto">
-          <table className="table tnum min-w-[760px]">
-            <thead>
-              <tr>
-                <th>Mês</th>
-                <th className="text-right">Receitas</th>
-                <th className="text-right">Fixas</th>
-                <th className="text-right">Cartão</th>
-                <th className="text-right">Outras</th>
-                <th className="text-right">Despesas</th>
-                <th className="text-right">Saldo</th>
-                <th className="text-right">Poupança</th>
-              </tr>
-            </thead>
-            <tbody>
-              {[...series].reverse().map((m) => (
-                <tr key={m.ym}>
-                  <td>
-                    <Link href={`/dashboard?mes=${m.ym}`} className="text-text hover:text-accent-700 hover:underline">
-                      {monthLabel(m.ym)}
-                    </Link>
-                  </td>
-                  <td className="text-right text-accent-700">{money(m.income)}</td>
-                  <td className="text-right">{money(m.fixedTotal)}</td>
-                  <td className="text-right">{money(m.cardTotal)}</td>
-                  <td className="text-right">{money(m.otherTotal)}</td>
-                  <td className="text-right font-semibold">{money(m.expenses)}</td>
-                  <td className={`text-right font-semibold ${m.balance >= 0 ? "text-accent-700" : "text-accent-2-700"}`}>{money(m.balance)}</td>
-                  <td className="text-right text-neutral-700">{m.income > 0 ? percent(m.savingsRate) : "—"}</td>
-                </tr>
+        <Tile span={2} className="flex flex-col gap-3 self-start p-6">
+          <h2 className="tile-title">Buscar lançamentos</h2>
+          <form className="flex h-[50px] items-center gap-2.5 rounded-2xl bg-soft px-4 focus-within:outline-2 focus-within:outline-ink">
+            <input type="hidden" name="mes" value={ym} />
+            {cat && <input type="hidden" name="categoria" value={cat} />}
+            {method && <input type="hidden" name="forma" value={method} />}
+            <Icon name="magnifying-glass" size={18} weight="regular" className="flex-none text-muted" />
+            <input
+              name="q"
+              defaultValue={q}
+              placeholder="Descrição ou observação"
+              aria-label="Buscar por descrição ou observação"
+              className="min-w-0 flex-1 bg-transparent text-[15px] outline-none focus-visible:outline-none"
+            />
+          </form>
+
+          {filterCats.length > 0 && (
+            <div className="scrollbar-none -mx-6 flex gap-2 overflow-x-auto px-6">
+              <Link href={filterHref({ categoria: "" })} className="chip py-1.5" aria-current={!cat ? "true" : undefined}>
+                Todas
+              </Link>
+              {filterCats.map((c) => (
+                <Link
+                  key={c.id}
+                  href={filterHref({ categoria: cat === c.id ? "" : c.id })}
+                  className="chip py-1.5 text-tile-ink"
+                  style={{ background: catColor(c.color, c.name), borderColor: cat === c.id ? "var(--ink)" : "transparent" }}
+                >
+                  {c.name}
+                </Link>
               ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+            </div>
+          )}
+          {filterMethods.length > 0 && (
+            <div className="scrollbar-none -mx-6 flex gap-2 overflow-x-auto px-6">
+              <Link href={filterHref({ forma: "" })} className="chip py-1.5" aria-current={!method ? "true" : undefined}>
+                Todas as formas
+              </Link>
+              {filterMethods.map((m) => (
+                <Link
+                  key={m}
+                  href={filterHref({ forma: method === m ? "" : m })}
+                  className="chip py-1.5"
+                  aria-current={method === m ? "true" : undefined}
+                >
+                  {PAYMENT_METHODS[m]}
+                </Link>
+              ))}
+            </div>
+          )}
 
-      {catRows.length > 0 && (
-        <section className="mb-20">
-          <h2 className="h2 mb-3.5">Evolução por categoria</h2>
-          <div className="-mx-2.5 overflow-x-auto">
-            <table className="table tnum min-w-[760px] text-[13px]">
-              <thead>
-                <tr>
-                  <th>Categoria</th>
-                  {last6.map((m) => (
-                    <th key={m.ym} className="text-right">
-                      {short(m.ym)}
-                    </th>
-                  ))}
-                  <th className="text-right">Média</th>
-                </tr>
-              </thead>
-              <tbody>
-                {catRows.map((r) => (
-                  <tr key={r.id}>
-                    <td className="text-sm">
-                      <span className="inline-flex items-center gap-2">
-                        <Sq color={r.color} />
-                        {r.name}
-                      </span>
-                    </td>
-                    {r.values.map((v, i) => (
-                      <td key={i} className="px-[3px]! py-1!">
-                        <span
-                          className="block px-2 py-1.5 text-right"
-                          style={{
-                            background: v > 0 ? `${r.color}${Math.round(20 + (v / maxCell) * 60).toString(16).padStart(2, "0")}` : "transparent",
-                          }}
-                        >
-                          {v > 0 ? money(v) : "—"}
+          <span className="text-[13px] text-muted">
+            {filtered.length} {filtered.length === 1 ? "lançamento encontrado" : "lançamentos encontrados"} · gastos{" "}
+            <strong className="tnum text-ink">{money(filteredTotal)}</strong>
+          </span>
+          <CompactRows
+            rows={filtered.slice(0, searchLimit)}
+            categories={data.categories}
+            cards={data.cards}
+            size={36}
+            emptyText="Nenhum lançamento encontrado."
+          />
+          {filtered.length > searchLimit && (
+            <span className="text-[13px] text-muted">Mostrando os {searchLimit} mais recentes. Busque ou filtre para ver outros.</span>
+          )}
+        </Tile>
+
+        {catRows.length > 0 && (
+          <Tile span={4} className="flex flex-col gap-3.5 p-6">
+            <TileHead title="Evolução por categoria" aside={<span className="text-[13px] text-muted">6 meses</span>} />
+            <div className="-mx-6 overflow-x-auto px-6">
+              <table className="tnum w-full min-w-[720px] border-collapse text-[13px]">
+                <thead>
+                  <tr className="text-xs font-semibold text-muted">
+                    <th className="py-2 text-left font-semibold">Categoria</th>
+                    {last6.map((m) => (
+                      <th key={m.ym} className="px-1 py-2 text-right font-semibold">
+                        {shortCap(m.ym)}
+                      </th>
+                    ))}
+                    <th className="py-2 pl-2 text-right font-semibold">Média</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {catRows.map((r) => (
+                    <tr key={r.id} className="border-t border-line">
+                      <td className="py-1.5 pr-2">
+                        <span className="flex items-center gap-2 font-semibold">
+                          <span className="size-2.5 flex-none rounded-[3px]" style={{ background: r.bg }} />
+                          {r.name}
                         </span>
                       </td>
-                    ))}
-                    <td className="text-right font-semibold">{money(r.sum / 6)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
+                      {r.values.map((v, i) => (
+                        <td key={i} className="p-[3px]">
+                          <span
+                            className="block rounded-lg px-2 py-1.5 text-right"
+                            style={{
+                              background: v > 0 ? `color-mix(in srgb, ${r.bg} ${Math.round(30 + (v / maxCell) * 70)}%, transparent)` : "transparent",
+                              color: v > 0 ? "var(--tile-ink)" : "var(--muted)",
+                            }}
+                          >
+                            {v > 0 ? amount(v) : "—"}
+                          </span>
+                        </td>
+                      ))}
+                      <td className="py-1.5 pl-2 text-right font-bold">{amount(r.sum / 6)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Tile>
+        )}
 
-      <section>
-        <h2 className="h2 mb-5">Buscar lançamentos</h2>
-        <form className="flex max-w-[960px] flex-wrap items-end gap-3">
-          <input type="hidden" name="mes" value={ym} />
-          <Field label="Descrição ou observação" className="flex-[2_1_260px]">
-            <input name="q" defaultValue={q} className={inputCls} />
-          </Field>
-          <Field label="Categoria" className="flex-[1_1_170px]">
-            <select name="categoria" defaultValue={cat} className={inputCls}>
-              <option value="">Todas as categorias</option>
-              {data.categories.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Forma" className="flex-[1_1_170px]">
-            <select name="forma" defaultValue={method} className={inputCls}>
-              <option value="">Todas as formas</option>
-              {Object.entries(PAYMENT_METHODS).map(([v, l]) => (
-                <option key={v} value={v}>{l}</option>
-              ))}
-            </select>
-          </Field>
-          <button className={`${btnPrimary} flex-none`}>
-            <Icon name="magnifying-glass" size={16} />
-            Filtrar
-          </button>
-        </form>
-        <p className="mt-5 mb-3 text-[15px] text-neutral-800">
-          {filtered.length} {filtered.length === 1 ? "lançamento" : "lançamentos"} entre {monthLabel(addMonths(ym, -11))} e {monthLabel(ym)} · gastos:{" "}
-          <strong className="tnum">{money(filteredTotal)}</strong>
-        </p>
-        <TransactionTable
-          rows={filtered}
-          categories={data.categories}
-          cards={data.cards}
-          variant="list"
-          showCategory={false}
-          emptyText="Nenhum lançamento encontrado."
-        />
-      </section>
+        <Tile span={4} className="flex flex-col gap-3.5 p-6">
+          <TileHead
+            title="Composição das despesas"
+            aside={
+              <Legend
+                items={[
+                  { label: "Fixas", color: STACK_COLORS.fixed },
+                  { label: "Cartão", color: STACK_COLORS.card },
+                  { label: "Outras", color: STACK_COLORS.other },
+                ]}
+              />
+            }
+          />
+          {active.length ? (
+            <StackedBars
+              height={200}
+              data={series.map((m) => ({ label: mon(m.ym), fixed: m.fixedTotal, card: m.cardTotal, other: m.otherTotal }))}
+            />
+          ) : (
+            <Empty>Sem despesas nos últimos 12 meses.</Empty>
+          )}
+          <span className="text-[13px] text-muted">
+            {shortCap(addMonths(ym, -11))} a {shortCap(ym)}
+          </span>
+        </Tile>
+      </TileGrid>
     </>
   );
 }

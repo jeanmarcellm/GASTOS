@@ -3,38 +3,52 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import { signIn, signUp } from "@/app/actions/auth";
-import { Field, btnPrimary, inputCls } from "@/components/ui";
+import { btnPrimary } from "@/components/ui";
 
-const tall = `${inputCls} min-h-12!`;
+const tall = "input h-[52px] rounded-2xl px-4";
+const submit = `${btnPrimary} mt-2 h-[54px] w-full text-[15px]`;
+
+function AuthField({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="flex flex-col gap-1.5">
+      <span className="text-[13px] font-semibold text-muted">{label}</span>
+      {children}
+    </label>
+  );
+}
+
+const Title = ({ children }: { children: React.ReactNode }) => (
+  <h1 className="mb-2 font-display text-[34px] leading-none font-extrabold tracking-[-0.02em]">{children}</h1>
+);
 
 export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const [state, action, pending] = useActionState(mode === "login" ? signIn : signUp, null);
 
   if (mode === "signup" && state?.ok) {
     return (
-      <div className="flex flex-col gap-5">
-        <h2 className="text-[28px]">Confirme seu e-mail</h2>
-        <p className="text-[15px] text-neutral-800">{state.message}</p>
-        <Link href="/login" className={`${btnPrimary} min-h-12 w-full text-[15px]`}>
+      <>
+        <Title>Confirme seu e-mail</Title>
+        <p className="text-[15px] text-muted">{state.message}</p>
+        <Link href="/login" className={submit}>
           Ir para o login
         </Link>
-      </div>
+      </>
     );
   }
 
   return (
     <>
-      <h2 className="mb-6 text-[28px]">{mode === "login" ? "Entrar" : "Criar conta"}</h2>
+      <Title>{mode === "login" ? "Entrar" : "Criar conta"}</Title>
       <form action={action} className="flex flex-col gap-[18px]">
         {mode === "signup" && (
-          <Field label="Nome">
+          <AuthField label="Nome">
             <input name="full_name" required autoComplete="name" className={tall} />
-          </Field>
+          </AuthField>
         )}
-        <Field label="E-mail">
-          <input name="email" type="email" required autoComplete="email" className={tall} />
-        </Field>
-        <Field label="Senha">
+        <AuthField label="E-mail">
+          <input name="email" type="email" required autoComplete="email" placeholder="voce@email.com" className={tall} />
+        </AuthField>
+        <AuthField label="Senha">
           <input
             name="password"
             type="password"
@@ -43,27 +57,37 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
             autoComplete={mode === "login" ? "current-password" : "new-password"}
             className={tall}
           />
-        </Field>
+        </AuthField>
         {mode === "signup" && (
-          <Field label="Confirme a senha">
+          <AuthField label="Confirme a senha">
             <input name="confirm" type="password" required minLength={8} autoComplete="new-password" className={tall} />
-          </Field>
+          </AuthField>
         )}
 
-        {state?.error && <p className="text-sm text-accent-2-700" role="alert">{state.error}</p>}
+        {state?.error && (
+          <p className="text-sm text-neg" role="alert">
+            {state.error}
+          </p>
+        )}
 
-        <button type="submit" className={`${btnPrimary} mt-2.5 min-h-12 w-full text-[15px]`} disabled={pending}>
+        <button type="submit" className={submit} disabled={pending}>
           {pending ? "Aguarde..." : mode === "login" ? "Entrar" : "Criar conta"}
         </button>
 
-        <p className="mt-1 text-[15px] text-neutral-800">
+        <p className="flex justify-center gap-1.5 text-sm text-muted">
           {mode === "login" ? (
             <>
-              Ainda não tem conta? <Link href="/cadastro" className="font-semibold underline">Cadastre-se</Link>
+              Ainda não tem conta?{" "}
+              <Link href="/cadastro" className="link text-ink">
+                Cadastre-se
+              </Link>
             </>
           ) : (
             <>
-              Já tem conta? <Link href="/login" className="font-semibold underline">Entrar</Link>
+              Já tem conta?{" "}
+              <Link href="/login" className="link text-ink">
+                Entrar
+              </Link>
             </>
           )}
         </p>

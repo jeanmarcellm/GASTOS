@@ -33,7 +33,7 @@ create table if not exists public.categories (
   name           text not null check (char_length(name) between 1 and 60),
   kind           text not null default 'expense' check (kind in ('expense', 'income')),
   nature         text check (nature in ('essential', 'lifestyle')),
-  color          text not null default '#64748b',
+  color          text not null default 'sand',
   monthly_budget numeric(12, 2) check (monthly_budget is null or monthly_budget >= 0),
   created_at     timestamptz not null default now(),
   unique (user_id, kind, name),
@@ -51,7 +51,7 @@ create table if not exists public.credit_cards (
   credit_limit numeric(12, 2) not null default 0 check (credit_limit >= 0),
   closing_day  smallint not null check (closing_day between 1 and 31),
   due_day      smallint not null check (due_day between 1 and 31),
-  color        text not null default '#6366f1',
+  color        text not null default 'navy',
   created_at   timestamptz not null default now(),
   unique (id, user_id)
 );
@@ -242,24 +242,24 @@ begin
 
   insert into public.categories (user_id, name, kind, nature, color)
   values
-    (p_user_id, 'Moradia',            'expense', 'essential', '#6366f1'),
-    (p_user_id, 'Mercado',            'expense', 'essential', '#16a34a'),
-    (p_user_id, 'Contas e serviços',  'expense', 'essential', '#0ea5e9'),
-    (p_user_id, 'Transporte',         'expense', 'essential', '#f59e0b'),
-    (p_user_id, 'Saúde',              'expense', 'essential', '#ef4444'),
-    (p_user_id, 'Educação',           'expense', 'essential', '#8b5cf6'),
-    (p_user_id, 'Pets',               'expense', 'essential', '#a16207'),
-    (p_user_id, 'Restaurantes',       'expense', 'lifestyle', '#f97316'),
-    (p_user_id, 'Lazer',              'expense', 'lifestyle', '#ec4899'),
-    (p_user_id, 'Compras',            'expense', 'lifestyle', '#14b8a6'),
-    (p_user_id, 'Assinaturas',        'expense', 'lifestyle', '#64748b'),
-    (p_user_id, 'Viagem',             'expense', 'lifestyle', '#06b6d4'),
-    (p_user_id, 'Presentes',          'expense', 'lifestyle', '#d946ef'),
-    (p_user_id, 'Outros',             'expense', 'lifestyle', '#94a3b8'),
-    (p_user_id, 'Salário',            'income',  null,        '#16a34a'),
-    (p_user_id, 'Freelance',          'income',  null,        '#0ea5e9'),
-    (p_user_id, 'Rendimentos',        'income',  null,        '#8b5cf6'),
-    (p_user_id, 'Outras receitas',    'income',  null,        '#94a3b8')
+    (p_user_id, 'Moradia',            'expense', 'essential', 'lilac'),
+    (p_user_id, 'Mercado',            'expense', 'essential', 'sky'),
+    (p_user_id, 'Contas e serviços',  'expense', 'essential', 'sun'),
+    (p_user_id, 'Transporte',         'expense', 'essential', 'mint'),
+    (p_user_id, 'Saúde',              'expense', 'essential', 'lime'),
+    (p_user_id, 'Educação',           'expense', 'essential', 'lilac'),
+    (p_user_id, 'Pets',               'expense', 'essential', 'sand'),
+    (p_user_id, 'Restaurantes',       'expense', 'lifestyle', 'sun'),
+    (p_user_id, 'Lazer',              'expense', 'lifestyle', 'coral'),
+    (p_user_id, 'Compras',            'expense', 'lifestyle', 'mint'),
+    (p_user_id, 'Assinaturas',        'expense', 'lifestyle', 'sand'),
+    (p_user_id, 'Viagem',             'expense', 'lifestyle', 'sky'),
+    (p_user_id, 'Presentes',          'expense', 'lifestyle', 'coral'),
+    (p_user_id, 'Outros',             'expense', 'lifestyle', 'sand'),
+    (p_user_id, 'Salário',            'income',  null,        'lime'),
+    (p_user_id, 'Freelance',          'income',  null,        'mint'),
+    (p_user_id, 'Rendimentos',        'income',  null,        'lilac'),
+    (p_user_id, 'Outras receitas',    'income',  null,        'sand')
   on conflict (user_id, kind, name) do nothing;
 end;
 $$;

@@ -1,12 +1,16 @@
-import type { Metadata } from "next";
-import { Source_Serif_4 } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Bricolage_Grotesque, Figtree } from "next/font/google";
 import "./globals.css";
 
-const sourceSerif = Source_Serif_4({
-  variable: "--font-source-serif",
+const bricolage = Bricolage_Grotesque({
+  variable: "--font-bricolage",
   subsets: ["latin"],
-  weight: ["400", "600"],
-  style: ["normal", "italic"],
+  axes: ["opsz"],
+});
+
+const figtree = Figtree({
+  variable: "--font-figtree",
+  subsets: ["latin"],
 });
 
 export const metadata: Metadata = {
@@ -14,9 +18,25 @@ export const metadata: Metadata = {
   description: "Gerenciador de gastos e painel financeiro pessoal",
 };
 
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#efeee9" },
+    { media: "(prefers-color-scheme: dark)", color: "#0f0f11" },
+  ],
+};
+
+/**
+ * Aplica o tema salvo no cookie antes da primeira pintura (sem piscar).
+ * Sem cookie, vale o `prefers-color-scheme` via CSS.
+ */
+const THEME_SCRIPT = `(function(){try{var m=document.cookie.match(/(?:^|; )theme=(light|dark)/);if(m)document.documentElement.setAttribute("data-theme",m[1])}catch(e){}})()`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="pt-BR" className={`${sourceSerif.variable} h-full antialiased`}>
+    <html lang="pt-BR" className={`${bricolage.variable} ${figtree.variable} h-full`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="flex min-h-full flex-col">{children}</body>
     </html>
   );

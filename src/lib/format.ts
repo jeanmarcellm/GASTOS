@@ -5,7 +5,19 @@ const pct = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDi
 
 const brlRound = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
 
+const dec = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const int = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
+
 export const money = (value: number) => brl.format(value || 0);
+/** Valor sem "R$", com centavos: "1.842,30" (números dos blocos). */
+export const amount = (value: number) => dec.format(value || 0).replace("-", "−");
+/** Inteiro sem "R$": "8.955". */
+export const plainInt = (value: number) => int.format(Math.round(value || 0)).replace("-", "−");
+/** Partes do valor de destaque: sinal, "R$ 1.842" e ",30". */
+export function moneyParts(value: number) {
+  const [whole, cents] = dec.format(Math.abs(value || 0)).split(",");
+  return { sign: value < 0 ? "−" : "", whole: `R$ ${whole}`, cents: `,${cents}` };
+}
 /** Sem centavos, para os números de destaque. */
 export const moneyRound = (value: number) => brlRound.format(value || 0);
 export const percent = (ratio: number) => pct.format(Number.isFinite(ratio) ? ratio : 0);
@@ -51,15 +63,16 @@ export const INVESTMENT_TYPES: Record<InvestmentType, string> = {
   outros: "Outros",
 };
 
+/** Paleta pastel do Bento (texto por cima sempre escuro: --tile-ink). */
 export const INVESTMENT_COLORS: Record<InvestmentType, string> = {
-  reserva: "#0ea5e9",
-  renda_fixa: "#6366f1",
-  tesouro: "#16a34a",
-  acoes: "#f97316",
-  fii: "#a16207",
-  fundos: "#8b5cf6",
-  cripto: "#eab308",
-  previdencia: "#14b8a6",
-  exterior: "#ec4899",
-  outros: "#94a3b8",
+  reserva: "var(--sky)",
+  renda_fixa: "var(--lilac)",
+  tesouro: "var(--mint)",
+  acoes: "var(--coral)",
+  fii: "var(--sun)",
+  fundos: "var(--sand)",
+  cripto: "var(--lime)",
+  previdencia: "var(--lilac)",
+  exterior: "var(--sky)",
+  outros: "var(--sand)",
 };
